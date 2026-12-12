@@ -7,6 +7,7 @@ import '@/style/pages/Preferences/GeneralForm.scss';
 import { PreferencesGeneralSchema } from './General.schema';
 import { PreferencesGeneralForm as GeneralForm } from './GeneralForm';
 import { useGeneralFormContext } from './GeneralFormProvider';
+import { OrganizationIdentitySettings } from './OrganizationIdentitySettings';
 import { OrganizationTwoFactorSetting } from './OrganizationTwoFactorSetting';
 import type { GeneralFormValues } from './types';
 import type { WithDashboardActionsProps } from '@/containers/Dashboard/withDashboardActions';
@@ -91,6 +92,7 @@ function GeneralFormPageInner({
         component={GeneralForm}
       />
       <OrganizationTwoFactorSetting />
+      <OrganizationIdentitySettings />
     </>
   );
 }

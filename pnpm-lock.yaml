@@ -216,6 +216,9 @@ importers:
       is-my-json-valid:
         specifier: ^2.20.5
         version: 2.20.6
+      ipaddr.js:
+        specifier: 1.9.1
+        version: 1.9.1
       jose:
         specifier: ^5.9.6
         version: 5.10.0
@@ -291,6 +294,9 @@ importers:
       objection:
         specifier: ^3.1.5
         version: 3.1.5(knex@3.1.0(mysql2@3.11.4)(mysql@2.18.1))
+      openid-client:
+        specifier: 6.9.1
+        version: 6.9.1
       passport:
         specifier: ^0.7.0
         version: 0.7.0
@@ -351,6 +357,9 @@ importers:
       twilio:
         specifier: ^5.5.0
         version: 5.13.1
+      undici:
+        specifier: 6.29.1
+        version: 6.29.1
       uniqid:
         specifier: ^5.2.0
         version: 5.4.0
@@ -10026,6 +10035,9 @@ packages:
   jose@5.10.0:
     resolution: {integrity: sha512-s+3Al/p9g32Iq+oqXxkW//7jk2Vig6FF1CFqzVXoTUXt2qz89YWbL+OwS17NFYEvxC35n0FKeGO2LGYSxeM2Gg==}
 
+  jose@6.3.1:
+    resolution: {integrity: sha512-mk93iX+xGxYGLrE4ClUZQ7ejfBIr6BO8ZZJ0/sFHlMAA1lJJRkVTN1eOOf+OWHvX6d0yEAixxyPOE7P6oZhOEg==}
+
   joycon@3.1.1:
     resolution: {integrity: sha512-34wB/Y7MW7bzjKRjUKTa46I2Z7eV62Rkhva+KkopW7Qvv/OSWBqvkSY7vusOPrNuZcUG3tApvdVgNB8POj3SPw==}
     engines: {node: '>=10'}
@@ -11234,6 +11246,9 @@ packages:
     engines: {node: ^14.16.0 || >=16.10.0}
     hasBin: true
 
+  oauth4webapi@3.8.9:
+    resolution: {integrity: sha512-gyn4jpaxyYFm1epl3mwqc1sFShLjT9eq/63JW+Nvk286Lz6FC72pVv/SyhJHxo+sQiHEcjIHs4TtFKX/+Md07A==}
+
   oauth@0.10.2:
     resolution: {integrity: sha512-JtFnB+8nxDEXgNyniwz573xxbKSOu3R8D40xQKqcjwJ2CDkYqUDI53o6IuzDJBx60Z8VKCm271+t8iFjakrl8Q==}
 
@@ -11333,6 +11348,9 @@ packages:
     hasBin: true
     peerDependencies:
       typescript: ^5.x
+
+  openid-client@6.9.1:
+    resolution: {integrity: sha512-wysSRjtNRRpu1S/HCVaQ7LRPSNc42lhS1szB1SihVTcA2kAarpzKyvAd+sjFX41ky7iDblGerORC8ASwpt3zqA==}
 
   optionator@0.9.4:
     resolution: {integrity: sha512-6IpQ7mKUxRcZNLIObR0hz7lxsapSSIYNZJwXPGeF0mTVqGKFIXj1DQcMoT22S3ROcLyY/rz0PWaWZ9ayWmad9g==}
@@ -26825,6 +26843,8 @@ snapshots:
 
   jose@5.10.0: {}
 
+  jose@6.3.1: {}
+
   joycon@3.1.1: {}
 
   js-beautify@1.15.1:
@@ -28523,6 +28543,8 @@ snapshots:
       pkg-types: 1.2.1
       ufo: 1.5.4
 
+  oauth4webapi@3.8.9: {}
+
   oauth@0.10.2: {}
 
   object-assign@4.1.1: {}
@@ -28626,6 +28648,11 @@ snapshots:
       supports-color: 10.2.2
       typescript: 5.6.3
       yargs-parser: 21.1.1
+
+  openid-client@6.9.1:
+    dependencies:
+      jose: 6.3.1
+      oauth4webapi: 3.8.9
 
   optionator@0.9.4:
     dependencies:

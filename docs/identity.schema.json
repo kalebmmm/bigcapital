@@ -1,0 +1,153 @@
+{
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "version": {
+      "type": "number",
+      "const": 1
+    },
+    "oidcProviders": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]{0,63}$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "issuer": {
+            "$ref": "#/properties/oidcProviders/items/properties/name"
+          },
+          "clientId": {
+            "$ref": "#/properties/oidcProviders/items/properties/name"
+          },
+          "clientSecretEnv": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512,
+            "pattern": "^[A-Z_][A-Z0-9_]*$"
+          },
+          "scopes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512,
+              "pattern": "^\\S+$"
+            },
+            "minItems": 1,
+            "default": [
+              "openid",
+              "email",
+              "profile"
+            ]
+          },
+          "allowRegistration": {
+            "type": "boolean",
+            "default": false
+          },
+          "trustMfa": {
+            "type": "boolean",
+            "default": false
+          },
+          "mfaAcr": {
+            "type": "array",
+            "items": {
+              "$ref": "#/properties/oidcProviders/items/properties/name"
+            },
+            "default": []
+          },
+          "claims": {
+            "type": "object",
+            "properties": {
+              "email": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512,
+                "pattern": "^[\\w-]+(\\.[\\w-]+)*$",
+                "default": "email"
+              },
+              "firstName": {
+                "$ref": "#/properties/oidcProviders/items/properties/claims/properties/email",
+                "default": "given_name"
+              },
+              "lastName": {
+                "$ref": "#/properties/oidcProviders/items/properties/claims/properties/email",
+                "default": "family_name"
+              },
+              "groups": {
+                "$ref": "#/properties/oidcProviders/items/properties/claims/properties/email",
+                "default": "groups"
+              }
+            },
+            "additionalProperties": false,
+            "default": {}
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "issuer",
+          "clientId",
+          "clientSecretEnv"
+        ],
+        "additionalProperties": false
+      },
+      "default": []
+    },
+    "apiProviders": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/properties/oidcProviders/items/properties/id"
+          },
+          "issuer": {
+            "$ref": "#/properties/oidcProviders/items/properties/issuer"
+          },
+          "audience": {
+            "$ref": "#/properties/oidcProviders/items/properties/name"
+          },
+          "jwksUri": {
+            "$ref": "#/properties/oidcProviders/items/properties/name"
+          },
+          "requiredScopes": {
+            "$ref": "#/properties/oidcProviders/items/properties/scopes"
+          },
+          "identityType": {
+            "type": "string",
+            "enum": [
+              "user",
+              "service_account"
+            ]
+          },
+          "identityProvider": {
+            "$ref": "#/properties/oidcProviders/items/properties/id"
+          }
+        },
+        "required": [
+          "id",
+          "issuer",
+          "audience",
+          "requiredScopes",
+          "identityType"
+        ],
+        "additionalProperties": false
+      },
+      "default": []
+    }
+  },
+  "required": [
+    "version"
+  ],
+  "additionalProperties": false,
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

@@ -19,7 +19,7 @@ export class GenerateApiKey {
    * @param {string} name - Optional name for the API key.
    * @returns {Promise<{ key: string; id: number }>} The generated API key and its database id.
    */
-  async generate(name?: string) {
+  async generate(name?: string, serviceUserId?: number) {
     const tenant = await this.tenancyContext.getTenant();
     const user = await this.tenancyContext.getSystemUser();
 
@@ -31,7 +31,7 @@ export class GenerateApiKey {
       keyPrefix: getApiKeyPrefix(key),
       name,
       tenantId: tenant.id,
-      userId: user.id,
+      userId: serviceUserId ?? user.id,
       createdAt: new Date(),
       revokedAt: null,
     });

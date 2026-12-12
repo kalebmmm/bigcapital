@@ -1,3 +1,4 @@
+import { TenancyContext } from '@/modules/Tenancy/TenancyContext.service';
 import { events } from '@/common/events/events';
 import { SystemUser } from '@/modules/System/models/SystemUser';
 import { Inject, Injectable } from '@nestjs/common';
@@ -10,6 +11,7 @@ import { SystemKnexConnection } from '@/modules/System/SystemDB/SystemDB.constan
 @Injectable()
 export class SyncTenantUserDeleteSubscriber {
   constructor(
+    private readonly tenancy: TenancyContext,
     @Inject(SystemUser.name)
     private readonly systemUserModel: typeof SystemUser,
 
@@ -35,14 +37,22 @@ export class SyncTenantUserDeleteSubscriber {
     if (!systemUserId) {
       return;
     }
+    const tenant = await this.tenancy.getTenant();
     await this.systemKnex.transaction(async (trx) => {
       // Revoke all pending invite tokens of the deleted user.
       await this.userInviteModel
         .query(trx)
         .where('userId', systemUserId)
+        .where('tenantId', tenant.id)
         .delete();
 
-      // Delete the system user.
+      const keys = { userId: systemUserId, tenantId: tenant.id };
+      await trx('users').where({ id: systemUserId }).forUpdate().first();
+      await trx('api_keys').where(keys).update({ revokedAt: new Date() });
+      await trx('user_tenants').where(keys).del();
+      if (await trx('user_tenants').where({ userId: systemUserId }).first())
+        return;
+      // Only an unshared system account may be removed.
       await this.systemUserModel.query(trx).where('id', systemUserId).delete();
     });
   }

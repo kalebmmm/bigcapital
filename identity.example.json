@@ -1,0 +1,50 @@
+{
+  "$schema": "./docs/identity.schema.json",
+  "version": 1,
+  "oidcProviders": [
+    {
+      "id": "company",
+      "name": "Company SSO",
+      "issuer": "https://login.example.com/realms/company",
+      "clientId": "bigcapital-web",
+      "clientSecretEnv": "COMPANY_CLIENT_SECRET",
+      "scopes": [
+        "openid",
+        "email",
+        "profile",
+        "groups",
+        "offline_access"
+      ],
+      "allowRegistration": false,
+      "trustMfa": false,
+      "mfaAcr": [],
+      "claims": {
+        "email": "email",
+        "firstName": "given_name",
+        "lastName": "family_name",
+        "groups": "groups"
+      }
+    }
+  ],
+  "apiProviders": [
+    {
+      "id": "staff-api",
+      "issuer": "https://login.example.com/realms/company",
+      "audience": "bigcapital-users",
+      "identityType": "user",
+      "identityProvider": "company",
+      "requiredScopes": [
+        "bigcapital:api"
+      ]
+    },
+    {
+      "id": "jobs",
+      "issuer": "https://login.example.com/realms/company",
+      "audience": "bigcapital-jobs",
+      "identityType": "service_account",
+      "requiredScopes": [
+        "bigcapital:api"
+      ]
+    }
+  ]
+}

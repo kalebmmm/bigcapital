@@ -35,7 +35,11 @@ export class AuthorizationGuard implements CanActivate {
     const request = context.switchToHttp().getRequest<Request>();
     const userId = this.clsService.get<number>('userId');
     const organizationId = this.clsService.get<string>('organizationId');
-    const isCacheable = organizationId != null && userId != null;
+    // Managed roles may have been synchronized on another API instance.
+    const isCacheable =
+      organizationId != null &&
+      userId != null &&
+      !this.clsService.get('managedRoles');
 
     if (isCacheable) {
       const cachedAbility = getCachedAbility(organizationId, userId);

@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { SessionService, SessionResponse } from './commands/Session.service';
 import { AuthController } from './Auth.controller';
 import { JwtModule } from '@nestjs/jwt';
 import { JwtStrategy } from './strategies/Jwt.strategy';
@@ -13,6 +14,15 @@ import { PasswordReset } from './models/PasswordReset';
 import { TenantDBManagerModule } from '../TenantDBManager/TenantDBManager.module';
 import { AuthenticationMailMesssages } from './AuthMailMessages.esrvice';
 import { LocalStrategy } from './strategies/Local.strategy';
+import { OidcApiService } from './commands/OidcApi.service';
+import { IdentitySettingsService } from './organization/IdentitySettings.service';
+import { OrganizationMembersService } from './organization/OrganizationMembers.service';
+import { ServiceAccounts } from './organization/ServiceAccounts';
+import {
+  ConnectionsController,
+  IdentitySettingsController,
+} from './organization/IdentitySettings.controller';
+import { OidcService } from './commands/Oidc.service';
 import { GoogleStrategy } from './strategies/Google.strategy';
 import { GoogleOAuthStateStore } from './strategies/GoogleOAuthState.store';
 import { GoogleAuthGuard } from './guards/Google.guard';
@@ -83,6 +93,8 @@ const models = [
 @Module({
   controllers: [
     AuthController,
+    IdentitySettingsController,
+    ConnectionsController,
     AuthedController,
     AuthApiKeysController,
     TwoFactorController,
@@ -135,6 +147,13 @@ const models = [
     ...models,
     LocalStrategy,
     JwtStrategy,
+    OidcService,
+    SessionService,
+    SessionResponse,
+    IdentitySettingsService,
+    ServiceAccounts,
+    OrganizationMembersService,
+    OidcApiService,
     GoogleStrategy,
     GoogleOAuthStateStore,
     GoogleAuthGuard,

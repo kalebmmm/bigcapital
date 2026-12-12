@@ -1,3 +1,7 @@
+import { UseGuards } from '@nestjs/common';
+import { AuthorizationGuard } from '../Roles/Authorization.guard';
+import { PermissionGuard } from '../Roles/Permission.guard';
+import { RequirePermission } from '../Roles/RequirePermission.decorator';
 import { Body, Controller, Param, Patch, Post } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { UsersApplication } from './Users.application';
@@ -8,6 +12,8 @@ import {
 import { SkipSubscriptionCheck } from '@/modules/Subscription/decorators/SkipSubscriptionCheck.decorator';
 
 @Controller('invite')
+@UseGuards(AuthorizationGuard, PermissionGuard)
+@RequirePermission('manage', 'all')
 @ApiTags('Users')
 @SkipSubscriptionCheck()
 export class UsersInviteController {

@@ -2,6 +2,8 @@ import {
   Body,
   Controller,
   Get,
+  Header,
+  HttpCode,
   Param,
   Post,
   Request,
@@ -18,7 +20,10 @@ import {
   getSchemaPath,
 } from '@nestjs/swagger';
 import { ConfigService } from '@nestjs/config';
-import { Response } from 'express';
+import type { Response, Request as ExpressRequest } from 'express';
+import { LoginContext } from './organization/IdentitySettings.dto';
+import { OidcService } from './commands/Oidc.service';
+import { OidcCallbackDto } from './dtos/OidcCallback.dto';
 import { PublicRoute } from './guards/jwt.guard';
 import { AuthenticationApplication } from './AuthApplication.sevice';
 import { AuthSignupDto } from './dtos/AuthSignup.dto';
@@ -66,6 +71,10 @@ import {
 } from './two-factor/dtos/WebAuthn.dto';
 import { AuthThrottle } from '../App/AppThrottle.throttlers';
 
+import { SessionService, SessionResponse } from './commands/Session.service';
+import { ApiHeader } from '@nestjs/swagger';
+import { UseInterceptors } from '@nestjs/common';
+@UseInterceptors(SessionResponse)
 @Controller('/auth')
 @ApiTags('Auth')
 @ApiExtraModels(
@@ -83,6 +92,8 @@ import { AuthThrottle } from '../App/AppThrottle.throttlers';
 @AuthThrottle()
 export class AuthController {
   constructor(
+    private readonly sessions: SessionService,
+    private readonly oidc: OidcService,
     private readonly authApp: AuthenticationApplication,
     private readonly authSignin: AuthSigninService,
     private readonly twoFactorSignin: TwoFactorSigninService,
@@ -90,6 +101,25 @@ export class AuthController {
     private readonly configService: ConfigService,
   ) {}
 
+  @Post('/recovery/:organizationId')
+  @UseGuards(LocalAuthGuard)
+  async recover(
+    @Request() req: ExpressRequest & { user: SystemUser },
+    @Param('organizationId') organizationId: string,
+    @Body() _body: AuthSigninDto,
+  ) {
+    const tenant = await this.sessions.recoveryTenant(
+      req.user.id,
+      organizationId,
+    );
+    return this.twoFactorSignin.begin(
+      req.user,
+      tenant,
+      false,
+      { provider: 'password', recoveryTenant: tenant.id },
+      true,
+    );
+  }
   @Post('/signin')
   @UseGuards(LocalAuthGuard)
   @ApiOperation({ summary: 'Sign in a user' })
@@ -104,8 +134,59 @@ export class AuthController {
     @Request() req: Request & { user: SystemUser },
     @Body() signinDto: AuthSigninDto,
   ): Promise<AuthSigninResponseDto> {
-    const { user } = req;
-    const tenant = await this.authSignin.resolveSigninTenant(user);
+    return this.beginSignin(req.user, signinDto?.rememberMe, 'password');
+  }
+
+  @ApiHeader({ name: 'x-session-id', required: true })
+  @Post('/session/refresh')
+  @HttpCode(200)
+  @ApiResponse({ status: 200, type: AuthSigninResponseDto })
+  refresh(@Request() req: ExpressRequest) {
+    return this.sessions.rotate(req);
+  }
+  @ApiHeader({ name: 'x-session-id', required: true })
+  @Post('/session/logout')
+  @HttpCode(204)
+  logout(@Request() req: ExpressRequest) {
+    return this.sessions.rotate(req, true);
+  }
+  @Get('/oidc/:providerId')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({ summary: 'Start OpenID Connect sign-in' })
+  @ApiResponse({
+    status: 302,
+    description: 'Redirect to the identity provider',
+  })
+  oidcStart(@Res() res: Response, @Param('providerId') providerId: string) {
+    return this.oidc.start(res, providerId);
+  }
+
+  @Post('/oidc/callback')
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({ summary: 'Complete OpenID Connect sign-in' })
+  @ApiResponse({ status: 200, type: AuthSigninResponseDto })
+  async oidcCallback(
+    @Request() req: ExpressRequest,
+    @Res({ passthrough: true }) res: Response,
+    @Body() body: OidcCallbackDto,
+  ): Promise<AuthSigninResponseDto> {
+    const { user, scope, linked } = await this.oidc.authenticate(
+      req,
+      res,
+      body.query,
+    );
+    if (linked) return { linked: true };
+    return this.beginSignin(user, false, 'oidc', scope);
+  }
+
+  private async beginSignin(
+    user: SystemUser,
+    rememberMe: boolean,
+    method: 'password' | 'oidc',
+    scope?: LoginContext,
+  ): Promise<AuthSigninResponseDto> {
+    const tenant = await this.authSignin.preliminaryTenant(user, scope);
 
     if (!tenant) {
       throw new NoActiveWorkspaceException();
@@ -113,16 +194,14 @@ export class AuthController {
     const challenge = await this.twoFactorSignin.begin(
       user,
       tenant,
-      signinDto?.rememberMe,
+      rememberMe,
+      scope,
+      await this.authSignin.needsLocalMfa(user.id),
     );
     if (challenge) {
       return challenge;
     }
-    return this.authSignin.issueSigninResponse(
-      user,
-      signinDto?.rememberMe,
-      'password',
-    );
+    return this.authSignin.issueSigninResponse(user, rememberMe, method, scope);
   }
 
   @Post('/signin/2fa')
@@ -139,12 +218,17 @@ export class AuthController {
   async signinTwoFactor(
     @Body() body: TwoFactorSigninDto,
   ): Promise<AuthSigninResponseDto> {
-    const { user, rememberMe } = await this.twoFactorSignin.complete(
+    const { user, rememberMe, scope } = await this.twoFactorSignin.complete(
       body.challengeToken,
       body.code,
       body.recoveryCode,
     );
-    return this.authSignin.issueSigninResponse(user, rememberMe, 'two_factor');
+    return this.authSignin.issueSigninResponse(
+      user,
+      rememberMe,
+      'two_factor',
+      scope,
+    );
   }
 
   @Post('/signin/mfa/verify')
@@ -161,16 +245,17 @@ export class AuthController {
   async signinMfaVerify(
     @Body() body: MfaVerifyDto,
   ): Promise<AuthSigninResponseDto> {
-    const { user, rememberMe } = await this.twoFactorSignin.completeWithMethod(
-      body.challengeToken,
-      body.method,
-      {
-        code: body.code,
-        recoveryCode: body.recoveryCode,
-        credentialJson: body.credentialJson,
-      },
-    );
-    return this.authSignin.issueSigninResponse(user, rememberMe, 'mfa');
+    const { user, rememberMe, scope } =
+      await this.twoFactorSignin.completeWithMethod(
+        body.challengeToken,
+        body.method,
+        {
+          code: body.code,
+          recoveryCode: body.recoveryCode,
+          credentialJson: body.credentialJson,
+        },
+      );
+    return this.authSignin.issueSigninResponse(user, rememberMe, 'mfa', scope);
   }
 
   @Post('/signin/mfa/prepare')
@@ -223,7 +308,7 @@ export class AuthController {
   async signinMfaSetupConfirm(
     @Body() body: MfaSetupConfirmDto,
   ): Promise<AuthSigninSetupConfirmResponseDto> {
-    const { user, rememberMe, recoveryCodes } =
+    const { user, rememberMe, recoveryCodes, scope } =
       await this.twoFactorSignin.confirmSetup(
         body.challengeToken,
         body.code ?? '',
@@ -237,6 +322,7 @@ export class AuthController {
       user,
       rememberMe,
       'mfa_setup',
+      scope,
     );
     return { ...response, recoveryCodes };
   }
@@ -312,7 +398,7 @@ export class AuthController {
   async signinTwoFactorSetupConfirm(
     @Body() body: TwoFactorSigninSetupConfirmDto,
   ): Promise<AuthSigninSetupConfirmResponseDto> {
-    const { user, rememberMe, recoveryCodes } =
+    const { user, rememberMe, recoveryCodes, scope } =
       await this.twoFactorSignin.confirmSetup(
         body.challengeToken,
         body.code,
@@ -322,6 +408,7 @@ export class AuthController {
       user,
       rememberMe,
       'two_factor_setup',
+      scope,
     );
     return { ...response, recoveryCodes };
   }

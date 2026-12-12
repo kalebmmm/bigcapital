@@ -7,6 +7,7 @@ export type TwoFactorChallengePurpose = 'verify' | 'setup';
  * once with a code. Only the SHA-256 hash of the token is stored.
  */
 export class TwoFactorChallenge extends SystemModel {
+  readonly organizationScope?: string;
   readonly tokenHash!: string;
   readonly userId!: number;
   readonly purpose!: TwoFactorChallengePurpose;

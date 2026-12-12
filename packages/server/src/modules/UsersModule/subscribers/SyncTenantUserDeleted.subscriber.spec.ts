@@ -2,7 +2,15 @@ import { SyncTenantUserDeleteSubscriber } from './SyncTenantUserDeleted.subscrib
 
 describe('SyncTenantUserDeleteSubscriber', () => {
   const systemUserId = 10;
-  const trx = { id: 'trx' } as any;
+  const remaining = jest.fn();
+  const trx = jest.fn(() => ({
+    where: () => ({
+      forUpdate: () => ({ first: jest.fn() }),
+      first: remaining,
+      update: jest.fn(),
+      del: jest.fn(),
+    }),
+  }));
 
   const buildSubscriber = ({
     systemUserId: tenantUserSystemUserId = systemUserId,
@@ -25,6 +33,7 @@ describe('SyncTenantUserDeleteSubscriber', () => {
       transaction: jest.fn(async (callback) => callback(trx)),
     };
     const subscriber = new SyncTenantUserDeleteSubscriber(
+      { getTenant: async () => ({ id: 7 }) } as any,
       systemUserModel as any,
       userInviteModel as any,
       systemKnex as any,
@@ -66,6 +75,12 @@ describe('SyncTenantUserDeleteSubscriber', () => {
     expect(systemUserQuery.delete).toHaveBeenCalledTimes(1);
   });
 
+  it('retains a system user with another membership', async () => {
+    remaining.mockResolvedValueOnce({ id: 3 });
+    const { subscriber, payload, systemUserQuery } = buildSubscriber();
+    await subscriber.syncSystemUserOnceUserDeleted(payload as any);
+    expect(systemUserQuery.delete).not.toHaveBeenCalled();
+  });
   it('does nothing when the tenant user has no linked system user', async () => {
     const { subscriber, payload, systemKnex } = buildSubscriber({
       systemUserId: null,

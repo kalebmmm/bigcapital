@@ -7,6 +7,7 @@ import { transformKeysToCamelCase } from "./utils/case-transform";
 export const AUTH_ROUTES = {
   ACCOUNT: "/api/auth/account",
   RESEND_SIGNUP: "/api/auth/signup/verify/resend",
+  OIDC_CALLBACK: "/api/auth/oidc/callback",
   SIGNIN: "/api/auth/signin",
   SIGNIN_TWO_FACTOR: "/api/auth/signin/2fa",
   SIGNIN_TWO_FACTOR_SETUP: "/api/auth/signin/2fa/setup",
@@ -137,6 +138,15 @@ export async function resendSignupConfirm(
 ): Promise<void> {
   const post = fetcher.path(AUTH_ROUTES.RESEND_SIGNUP).method("post").create();
   await post(body ?? ({} as ResendSignupConfirmBody));
+}
+
+export async function signinOidc(
+  fetcher: ApiFetcher,
+  query: string,
+): Promise<AuthSigninResponse> {
+  const post = fetcher.path(AUTH_ROUTES.OIDC_CALLBACK).method("post").create();
+  const { data } = await post({ query });
+  return data;
 }
 
 /**

@@ -1,3 +1,6 @@
+import { TenancyContext } from '@/modules/Tenancy/TenancyContext.service';
+import { Knex } from 'knex';
+import { SystemKnexConnection } from '@/modules/System/SystemDB/SystemDB.constants';
 import { Inject, Injectable } from '@nestjs/common';
 import {
   ITenantUserActivatedPayload,
@@ -11,6 +14,8 @@ import { events } from '@/common/events/events';
 @Injectable()
 export class SyncTenantUserMutateSubscriber {
   constructor(
+    private readonly tenancy: TenancyContext,
+    @Inject(SystemKnexConnection) private readonly db: Knex,
     @Inject(SystemUser.name)
     private readonly systemUserModel: typeof SystemUser,
   ) {}
@@ -20,6 +25,8 @@ export class SyncTenantUserMutateSubscriber {
    */
   @OnEvent(events.tenantUser.onEdited)
   async syncSystemUserOnceEdited({ tenantUser }: ITenantUserEditedPayload) {
+    if ((await this.tenancy.getSystemUser()).id !== tenantUser.systemUserId)
+      return;
     await this.systemUserModel
       .query()
       .where('id', tenantUser.systemUserId)
@@ -38,12 +45,17 @@ export class SyncTenantUserMutateSubscriber {
   async syncSystemUserOnceActivated({
     tenantUser,
   }: ITenantUserInactivatedPayload) {
-    await this.systemUserModel
-      .query()
-      .where('id', tenantUser.systemUserId)
-      .patch({
-        active: true,
-      });
+    const tenant = await this.tenancy.getTenant();
+    const keys = { tenantId: tenant.id, userId: tenantUser.systemUserId };
+    const member = await this.db('user_tenants').where(keys).first();
+    if (member?.suspensionReason === 'manual')
+      await this.db('user_tenants')
+        .where({ ...keys, suspensionReason: 'manual' })
+        .update(
+          member.managedByProvider
+            ? { suspensionReason: 'provider' }
+            : { suspensionReason: null, suspendedAt: null },
+        );
   }
 
   /**
@@ -54,11 +66,9 @@ export class SyncTenantUserMutateSubscriber {
   async syncSystemUserOnceInactivated({
     tenantUser,
   }: ITenantUserActivatedPayload) {
-    await this.systemUserModel
-      .query()
-      .where('id', tenantUser.systemUserId)
-      .patch({
-        active: false,
-      });
+    const tenant = await this.tenancy.getTenant();
+    await this.db('user_tenants')
+      .where({ tenantId: tenant.id, userId: tenantUser.systemUserId })
+      .update({ suspensionReason: 'manual', suspendedAt: new Date() });
   }
 }

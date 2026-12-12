@@ -1,3 +1,4 @@
+import { AllowOrganizationSession } from '@/modules/Auth/OrganizationSession.decorator';
 import { Controller, Post, Param, Get, Put, Body } from '@nestjs/common';
 import { GenerateApiKey } from './commands/GenerateApiKey.service';
 import { GetApiKeysService } from './queries/GetApiKeys.service';
@@ -33,6 +34,7 @@ class GenerateApiKeyDto {
   name?: string;
 }
 
+@AllowOrganizationSession(false)
 @Controller('api-keys')
 @ApiTags('Api keys')
 @ApiCommonHeaders()

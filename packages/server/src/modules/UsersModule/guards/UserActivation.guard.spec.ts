@@ -8,7 +8,13 @@ import { UserActivationGuard } from './UserActivation.guard';
 
 describe('UserActivationGuard', () => {
   const findOne = jest.fn();
+  const context = {
+    switchToHttp: () => ({ getRequest: () => ({ params: { id: 7 } }) }),
+  } as any;
   const guard = new UserActivationGuard(
+    (() => () => ({
+      where: () => ({ first: async () => ({ email: 'member@example.org' }) }),
+    })) as any,
     { get: jest.fn().mockReturnValue(42) } as unknown as ClsService,
     {
       getTenant: jest.fn().mockResolvedValue({ id: 7 }),
@@ -19,7 +25,7 @@ describe('UserActivationGuard', () => {
   it('allows the owner of the current workspace', async () => {
     findOne.mockResolvedValue({ role: 'owner' });
 
-    await expect(guard.canActivate()).resolves.toBe(true);
+    await expect(guard.canActivate(context)).resolves.toBe(true);
     expect(findOne).toHaveBeenCalledWith({ userId: 42, tenantId: 7 });
   });
 
@@ -28,7 +34,9 @@ describe('UserActivationGuard', () => {
     async (membership) => {
       findOne.mockResolvedValue(membership);
 
-      await expect(guard.canActivate()).rejects.toThrow(ForbiddenException);
+      await expect(guard.canActivate(context)).rejects.toThrow(
+        ForbiddenException,
+      );
     },
   );
 

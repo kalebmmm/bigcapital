@@ -1,5 +1,7 @@
 import * as moment from 'moment';
 import { ConfigService } from '@nestjs/config';
+import { SystemKnexConnection } from '@/modules/System/SystemDB/SystemDB.constants';
+import { Knex } from 'knex';
 import { Inject, Injectable } from '@nestjs/common';
 import { SystemUser } from '@/modules/System/models/SystemUser';
 import { PasswordReset } from '../models/PasswordReset';
@@ -19,6 +21,7 @@ export class AuthResetPasswordService {
    * @param {typeof PasswordReset} passwordResetModel - Reset password model.
    */
   constructor(
+    @Inject(SystemKnexConnection) private readonly db: Knex,
     private readonly configService: ConfigService,
     private readonly eventEmitter: EventEmitter2,
 
@@ -69,6 +72,7 @@ export class AuthResetPasswordService {
       .findById(user.id)
       .update({ password: hashedPassword });
 
+    await this.db('auth_sessions').where({ userId: user.id }).del();
     // Deletes the used token.
     await this.deletePasswordResetToken(tokenModel.email);
 

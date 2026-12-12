@@ -1,16 +1,16 @@
 // @ts-nocheck
 import axios from 'axios';
-import { handleUnauthorized } from '@/services/auth-session';
+import { freshToken, handleUnauthorized } from '@/services/auth-session';
 import { store } from '@/store/create-store';
 const http = axios.create();
 
 http.interceptors.request.use(
-  (request) => {
+  async (request) => {
     const state = store.getState();
     const { token, organizationId, locale } = state.authentication;
 
     if (token) {
-      request.headers.set('Authorization', `Bearer ${token}`);
+      request.headers.set('Authorization', `Bearer ${await freshToken(token)}`);
     }
     if (organizationId) {
       request.headers.set('organization-id', organizationId);

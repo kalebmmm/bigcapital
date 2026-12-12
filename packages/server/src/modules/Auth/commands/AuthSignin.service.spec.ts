@@ -35,6 +35,8 @@ describe('AuthSigninService', () => {
       jwtService,
       clsService,
       eventEmitter,
+      { create: jest.fn().mockResolvedValue('id') } as any,
+      {} as any,
     );
     return { service, findOne, clsService, jwtService, eventEmitter };
   };
@@ -156,34 +158,23 @@ describe('AuthSigninService', () => {
     });
   });
 
-  describe('signToken', () => {
-    it('embeds the user id as sub with issuer/audience claims', () => {
-      const { service, jwtService } = createService();
-
-      service.signToken(user);
-
-      expect(jwtService.sign).toHaveBeenCalledWith(
-        { sub: String(userId) },
-        {
-          expiresIn: '1d',
-          issuer: JWT_ISSUER,
-          audience: JWT_AUDIENCE,
-        },
-      );
+  it('issues short-lived session tokens without provider credentials', () => {
+    const { service, jwtService } = createService();
+    service.signToken(user, 'session', {
+      provider: 'example',
+      refresh: 'secret',
+      authTime: 123,
     });
-
-    it('extends the lifetime when rememberMe is set', () => {
-      const { service, jwtService } = createService();
-
-      service.signToken(user, true);
-
-      expect(jwtService.sign).toHaveBeenCalledWith(
-        { sub: String(userId) },
-        expect.objectContaining({ expiresIn: '30d' }),
-      );
-    });
+    expect(jwtService.sign).toHaveBeenCalledWith(
+      {
+        sub: String(userId),
+        sid: 'session',
+        provider: 'example',
+        authTime: 123,
+      },
+      { expiresIn: '15m', issuer: JWT_ISSUER, audience: JWT_AUDIENCE },
+    );
   });
-
   describe('issueSigninResponse', () => {
     it('denies token issuance when the account becomes inactive before completing sign-in', async () => {
       const { service, eventEmitter, jwtService } = createService();

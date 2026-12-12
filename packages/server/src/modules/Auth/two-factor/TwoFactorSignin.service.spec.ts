@@ -108,10 +108,29 @@ describe('TwoFactorSigninService', () => {
           defaultMethod: 'totp',
         },
       });
-      expect(challengeService.issue).toHaveBeenCalledWith(7, 'verify', true, [
-        'totp',
-        'recovery_code',
-      ]);
+      expect(challengeService.issue).toHaveBeenCalledWith(
+        7,
+        'verify',
+        true,
+        ['totp', 'recovery_code'],
+        undefined,
+      );
+    });
+
+    it('carries provider and groups through the server-side challenge', async () => {
+      const { service, registry, challengeService } = setup();
+      const scope = { provider: 'example', groups: ['staff'] };
+      registry.getEnrolledMethods.mockResolvedValue([totpMethod]);
+      await service.begin(user, tenant, false, scope);
+      const stored = challengeService.issue.mock.calls[0][4];
+      expect(JSON.parse(stored)).toEqual(scope);
+      challengeService.find.mockResolvedValue({
+        ...challenge,
+        organizationScope: stored,
+      });
+      await expect(service.complete('tok', '123456')).resolves.toMatchObject({
+        scope,
+      });
     });
 
     it('asks for a setup when the organization requires two-factor', async () => {
@@ -128,9 +147,13 @@ describe('TwoFactorSigninService', () => {
         defaultMethod: 'totp',
       });
       expect(response).not.toHaveProperty('accessToken');
-      expect(challengeService.issue).toHaveBeenCalledWith(7, 'setup', false, [
-        'totp',
-      ]);
+      expect(challengeService.issue).toHaveBeenCalledWith(
+        7,
+        'setup',
+        false,
+        ['totp'],
+        undefined,
+      );
     });
   });
 

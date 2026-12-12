@@ -1,3 +1,6 @@
+import { AuthorizationGuard } from '../Roles/Authorization.guard';
+import { PermissionGuard } from '../Roles/Permission.guard';
+import { RequirePermission } from '../Roles/RequirePermission.decorator';
 import {
   Body,
   Controller,
@@ -36,6 +39,8 @@ export class UsersController {
    * Edit details of the given user.
    */
   @Put(':id')
+  @UseGuards(AuthorizationGuard, PermissionGuard)
+  @RequirePermission('manage', 'all')
   @ApiOperation({ summary: 'Edit details of the given user.' })
   @ApiResponse({
     status: 200,
@@ -60,6 +65,8 @@ export class UsersController {
    * Soft deleting the given user.
    */
   @Delete(':id')
+  @UseGuards(AuthorizationGuard, PermissionGuard)
+  @RequirePermission('manage', 'all')
   @ApiOperation({ summary: 'Soft deleting the given user.' })
   @ApiResponse({
     status: 200,
@@ -115,6 +122,8 @@ export class UsersController {
    * Activate the given user.
    */
   @Put(':id/activate')
+  @UseGuards(AuthorizationGuard, PermissionGuard)
+  @RequirePermission('manage', 'all')
   @UseGuards(UserActivationGuard)
   @ApiOperation({ summary: 'Activate the given user.' })
   @ApiResponse({
@@ -137,6 +146,8 @@ export class UsersController {
    * Inactivate the given user.
    */
   @Put(':id/inactivate')
+  @UseGuards(AuthorizationGuard, PermissionGuard)
+  @RequirePermission('manage', 'all')
   @UseGuards(UserActivationGuard)
   @ApiOperation({ summary: 'Inactivate the given user.' })
   @ApiResponse({

@@ -120,6 +120,7 @@ export function toPdfDocument<T>(response: ApiResponse<T>): PdfDocument {
 export interface CreateApiFetcherConfig {
   baseUrl?: string;
   init?: RequestInit;
+  getAccessToken?: () => Promise<string>;
   /** Set to true to disable automatic snake_case to camelCase transformation on responses */
   disableCamelCaseTransform?: boolean;
   /** Set to true to disable automatic camelCase to snake_case transformation on requests */
@@ -147,6 +148,14 @@ export function createApiFetcher(config?: CreateApiFetcherConfig): ApiFetcher {
     baseUrl: parsedConfig.baseUrl,
     init: parsedConfig?.init,
     use: [
+      async (url, init, next) => {
+        if (parsedConfig.getAccessToken)
+          init.headers.set(
+            "Authorization",
+            "Bearer " + (await parsedConfig.getAccessToken()),
+          );
+        return next(url, init);
+      },
       createFormDataMiddleware(),
       ...(parsedConfig.disableSnakeCaseTransform
         ? []
@@ -167,6 +176,7 @@ export function createApiFetcher(config?: CreateApiFetcherConfig): ApiFetcher {
   (fetcher as FetcherWithConfig).config = {
     baseUrl: parsedConfig.baseUrl,
     init: parsedConfig.init,
+    getAccessToken: parsedConfig.getAccessToken,
     disableCamelCaseTransform: parsedConfig.disableCamelCaseTransform,
     disableSnakeCaseTransform: parsedConfig.disableSnakeCaseTransform,
     onError: parsedConfig.onError,
@@ -190,6 +200,7 @@ export function normalizeApiPath(path: string): string {
 interface FetcherRuntimeConfig {
   baseUrl: string;
   init?: RequestInit;
+  getAccessToken?: () => Promise<string>;
   disableCamelCaseTransform?: boolean;
   disableSnakeCaseTransform?: boolean;
   onError?: (error: unknown) => void;
@@ -204,6 +215,7 @@ function getFetcherConfig(fetcher: ApiFetcher): FetcherRuntimeConfig {
   return {
     baseUrl: config?.baseUrl ?? "",
     init: config?.init,
+    getAccessToken: config?.getAccessToken,
     disableCamelCaseTransform: config?.disableCamelCaseTransform ?? true,
     disableSnakeCaseTransform: config?.disableSnakeCaseTransform ?? false,
     onError: config?.onError,
@@ -227,6 +239,7 @@ export async function rawRequest<T = unknown>(
   const {
     baseUrl,
     init,
+    getAccessToken,
     disableCamelCaseTransform,
     disableSnakeCaseTransform,
     onError,
@@ -239,6 +252,8 @@ export async function rawRequest<T = unknown>(
     ...(headers ?? {}),
   };
 
+  if (getAccessToken)
+    mergedHeaders.Authorization = "Bearer " + (await getAccessToken());
   const requestInit: RequestInit = {
     ...init,
     method,

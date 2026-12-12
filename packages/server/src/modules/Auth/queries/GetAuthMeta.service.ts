@@ -11,6 +11,11 @@ export class GetAuthMetaService {
    */
   public async getAuthMeta(): Promise<IAuthGetMetaPOJO> {
     return {
+      oidcProviders: (
+        this.configService.get<
+          import('@/common/config/identity').IdentityConfig
+        >('identity')?.oidcProviders ?? []
+      ).map(({ id, name }) => ({ id, name })),
       signupDisabled: this.configService.get('signupRestrictions.disabled'),
       googleEnabled: this.configService.get<boolean>('google.enabled') ?? false,
     };

@@ -1,4 +1,6 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Knex } from 'knex';
+import { SystemKnexConnection } from '@/modules/System/SystemDB/SystemDB.constants';
+import { ForbiddenException, Inject, Injectable } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { events } from '@/common/events/events';
 import { TenantModelProxy } from '@/modules/System/models/TenantBaseModel';
@@ -14,6 +16,7 @@ import { TenancyContext } from '@/modules/Tenancy/TenancyContext.service';
 @Injectable()
 export class EditUserService {
   constructor(
+    @Inject(SystemKnexConnection) private readonly db: Knex,
     @Inject(TenantUser.name)
     private readonly tenantUserModel: TenantModelProxy<typeof TenantUser>,
     private readonly eventEmitter: EventEmitter2,
@@ -39,6 +42,25 @@ export class EditUserService {
       .findById(userId)
       .throwIfNotFound();
 
+    const tenant = await this.tenancyContext.getTenant();
+    const member = await this.db('user_tenants')
+      .where({ userId: oldTenantUser.systemUserId, tenantId: tenant.id })
+      .first();
+    if (
+      !oldTenantUser.email ||
+      (member?.managedByProvider && editUserDTO.roleId !== oldTenantUser.roleId)
+    )
+      throw new ForbiddenException(
+        'Switch this member to manual management before editing their role.',
+      );
+    if (
+      authorizedUser.id !== oldTenantUser.systemUserId &&
+      email !== undefined &&
+      email !== oldTenantUser.email
+    )
+      throw new ForbiddenException(
+        'Only members can change their account email.',
+      );
     // Validate cannot mutate the authorized user.
     this.validateMutateRoleNotAuthorizedUser(
       oldTenantUser,

@@ -3,7 +3,9 @@ import { createContext, ReactNode, useContext } from 'react';
 import styled from 'styled-components';
 import { useAuthMetadata } from '@/hooks/query';
 
+type Provider = { id: string; name: string };
 export interface AuthMetaBootState {
+  oidcProviders?: Provider[];
   isAuthMetaLoading: boolean;
   signupDisabled?: boolean;
   googleEnabled?: boolean;
@@ -34,11 +36,15 @@ function AuthMetaBootProvider({
         signup_disabled?: boolean;
         googleEnabled?: boolean;
         google_enabled?: boolean;
+        oidc_providers?: Provider[];
+        oidcProviders?: Provider[];
       }
     | undefined;
 
   const state: AuthMetaBootState = {
     isAuthMetaLoading,
+    oidcProviders:
+      authMetaValue?.oidc_providers ?? authMetaValue?.oidcProviders ?? [],
     signupDisabled:
       authMetaValue?.signup_disabled ?? authMetaValue?.signupDisabled,
     googleEnabled:

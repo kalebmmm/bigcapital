@@ -43,6 +43,7 @@ export class SetDefaultWorkspaceService {
     // Verify the user belongs to this organization
     const membership = await this.userTenantModel
       .query()
+      .modify('allowLocalSignin')
       .where('userId', userId)
       .where('tenantId', tenant.id)
       .first();

@@ -40,6 +40,12 @@ export class TwoFactorEnforcementGuard implements CanActivate {
     }
     const request = context.switchToHttp().getRequest();
 
+    if (
+      request.user?.machine ||
+      request.user?.trustedMfa ||
+      this.clsService.get('trustedMfa') === true
+    )
+      return true;
     if (getAuthApiKey(request.headers?.['authorization'] || '')) {
       return true;
     }

@@ -105,6 +105,14 @@ export class AuthSignupService {
     email: string;
     firstName: string;
     lastName: string;
+  }) {
+    return this.signUpWithIdentity(googleUser);
+  }
+  public async signUpWithIdentity(googleUser: {
+    googleId?: string;
+    email: string;
+    firstName: string;
+    lastName: string;
   }): Promise<SystemUser> {
     // Validates the signup disable restrictions.
     await this.validateSignupRestrictions(googleUser.email);
@@ -129,6 +137,8 @@ export class AuthSignupService {
       lastName: googleUser.lastName,
       email: googleUser.email,
       googleId: googleUser.googleId,
+      // Objection does not hydrate database defaults on insert in MariaDB.
+      identityType: 'user',
       verifyToken: '',
       verified: true,
       active: true,

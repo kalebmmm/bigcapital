@@ -1,3 +1,4 @@
+import { Button } from '@blueprintjs/core';
 import { browserSupportsWebAuthn } from '@simplewebauthn/browser';
 import { Formik, type FormikHelpers } from 'formik';
 import styled from 'styled-components';
@@ -25,7 +26,7 @@ export function LoginCredentialsStep({
   onSubmit,
   onPasskeySuccess,
 }: LoginCredentialsStepProps) {
-  const { googleEnabled } = useAuthMetaBoot();
+  const { googleEnabled, oidcProviders = [] } = useAuthMetaBoot();
   const passkeySupported = browserSupportsWebAuthn();
 
   return (
@@ -36,17 +37,31 @@ export function LoginCredentialsStep({
         onSubmit={onSubmit}
         component={LoginForm}
       />
-      {(googleEnabled || passkeySupported) && (
-        <AlternativeSignin>
-          <AuthDivider>
-            <T id={'or_continue_with'} />
-          </AuthDivider>
-          {googleEnabled && <GoogleAuthButton />}
-          {passkeySupported && (
-            <PasskeySigninButton onSuccess={onPasskeySuccess} />
-          )}
-        </AlternativeSignin>
-      )}
+
+      <AlternativeSignin>
+        <AuthDivider>
+          <T id={'or_continue_with'} />
+        </AuthDivider>
+        {googleEnabled && <GoogleAuthButton />}
+        {oidcProviders.map((p) => (
+          <Button
+            key={p.id}
+            large
+            fill
+            icon="log-in"
+            onClick={() =>
+              window.location.assign(
+                '/api/auth/oidc/' + encodeURIComponent(p.id),
+              )
+            }
+          >
+            <T id="continue_with_oidc" values={{ provider: p.name }} />
+          </Button>
+        ))}{' '}
+        {passkeySupported && (
+          <PasskeySigninButton onSuccess={onPasskeySuccess} />
+        )}
+      </AlternativeSignin>
     </>
   );
 }

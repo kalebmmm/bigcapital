@@ -16,7 +16,10 @@ export class GetUsersService {
    * @param {object} filter
    */
   public async getUsers() {
-    const users = await this.tenantUserModel().query().withGraphFetched('role');
+    const users = await this.tenantUserModel()
+      .query()
+      .whereNotNull('email')
+      .withGraphFetched('role');
 
     return this.transformerInjectable.transform(users, new UserTransformer());
   }

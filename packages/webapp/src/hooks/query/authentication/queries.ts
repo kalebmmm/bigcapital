@@ -1,5 +1,6 @@
 import {
   signin,
+  signinOidc,
   signinTwoFactor,
   signinTwoFactorSetup,
   signinTwoFactorSetupConfirm,
@@ -124,6 +125,14 @@ export function useApplyAuthLogin() {
  */
 export function isAuthSigninComplete(data: AuthSigninResponse): boolean {
   return !!readAuthSignin(data).accessToken;
+}
+
+export function useOidcLogin() {
+  const fetcher = useAuthApiFetcher();
+  return useMutation({
+    mutationFn: (query: string) => signinOidc(fetcher, query),
+    retry: false,
+  });
 }
 
 export function useAuthLogin(

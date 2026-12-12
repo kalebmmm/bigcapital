@@ -1,3 +1,6 @@
+import { LoginContext } from '../organization/IdentitySettings.dto';
+import { SessionService } from './Session.service';
+import { OrganizationMembersService } from '../organization/OrganizationMembers.service';
 import { ClsService } from 'nestjs-cls';
 import { Inject, Injectable, UnauthorizedException } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
@@ -34,6 +37,8 @@ export class AuthSigninService {
     private readonly jwtService: JwtService,
     private readonly clsService: ClsService,
     private readonly eventEmitter: EventEmitter2,
+    private readonly sessions: SessionService,
+    private readonly members: OrganizationMembersService,
   ) {}
 
   /**
@@ -84,6 +89,15 @@ export class AuthSigninService {
       throw new UserNotFoundException(String(payload.sub));
     }
     this.assertUserIsActive(user);
+    if (payload.sid) {
+      const ctx = await this.sessions.verify(payload.sid, user.id);
+      this.clsService.set('authProvider', ctx.provider);
+      this.clsService.set('localMfa', ctx.localMfa);
+      this.clsService.set('trustedMfa', ctx.trustedMfa);
+      this.clsService.set('sessionId', payload.sid);
+      this.clsService.set('authTime', ctx.authTime);
+    } else if ((payload as any).scopedOrganizationId)
+      throw new UnauthorizedException();
     this.clsService.set('userId', user.id);
     return payload;
   }
@@ -112,6 +126,7 @@ export class AuthSigninService {
     }
     const memberships = await this.userTenantModel
       .query()
+      .modify('allowLocalSignin')
       .where('userId', user.id)
       .withGraphFetched('tenant')
       .orderBy('id', 'asc');
@@ -127,8 +142,9 @@ export class AuthSigninService {
     userId: number,
     tenantId: number,
   ): Promise<TenantModel | null> {
-    const membership = await this.userTenantModel
-      .query()
+    const query = this.userTenantModel.query();
+    query.modify('allowLocalSignin');
+    const membership = await query
       .where({ userId, tenantId })
       .withGraphFetched('tenant')
       .first();
@@ -145,13 +161,37 @@ export class AuthSigninService {
     user: SystemUser,
     rememberMe = false,
     method: AuthSigninMethod = 'password',
+    scope?: LoginContext,
   ): Promise<AuthSigninResponseDto> {
     this.assertUserIsActive(user);
+    if (scope?.recoveryTenant) {
+      if (!['two_factor', 'mfa'].includes(method))
+        throw new UnauthorizedException();
+      return this.sessions.recover(scope.recoveryTenant, user.id);
+    }
+    const ctx: LoginContext = {
+      ...scope,
+      provider:
+        scope?.provider ??
+        (method === 'google' || method === 'passkey' ? method : 'password'),
+      authTime: Date.now(),
+      localMfa: [
+        'two_factor',
+        'two_factor_setup',
+        'mfa',
+        'mfa_setup',
+        'passkey',
+      ].includes(method),
+    };
+    this.clsService.set('authProvider', ctx.provider);
+    this.clsService.set('localMfa', ctx.localMfa);
+    if (ctx.issuer) await this.members.reconcile(user, ctx);
     const tenant = await this.resolveSigninTenant(user);
 
     if (!tenant) {
       throw new NoActiveWorkspaceException();
     }
+    const sid = await this.sessions.create(user.id, ctx, rememberMe);
     // Triggers `onSignIn` event.
     await this.eventEmitter.emitAsync(events.auth.signIn, {
       user,
@@ -160,34 +200,43 @@ export class AuthSigninService {
     } as IAuthSignedInEventPayload);
 
     return {
-      accessToken: this.signToken(user, rememberMe),
+      accessToken: this.signToken(user, sid, ctx),
       organizationId: tenant.organizationId,
       tenantId: tenant.id,
       userId: user.id,
     };
   }
 
+  async needsLocalMfa(userId: number) {
+    return this.sessions.needsLocalMfa(userId);
+  }
+  async preliminaryTenant(user: SystemUser, scope?: LoginContext) {
+    this.clsService.set('authProvider', scope?.provider ?? 'password');
+    this.clsService.set('localMfa', true);
+    return (
+      (await this.resolveSigninTenant(user)) ??
+      (user.tenantId ? this.tenantModel.query().findById(user.tenantId) : null)
+    );
+  }
   private assertUserIsActive(user: ModelObject<SystemUser>): void {
-    if (!user.active) {
+    if (
+      !user.active ||
+      user.identityType === 'service_account' ||
+      user.deletedAt
+    ) {
       throw new UserInactiveException();
     }
   }
 
-  /**
-   *
-   * @param {SystemUser} user
-   * @param {boolean} rememberMe - Extends the token lifetime when the user opted to stay signed in.
-   * @returns {string}
-   */
-  signToken(user: SystemUser, rememberMe = false): string {
-    const payload = {
-      sub: String(user.id),
-    };
-    const expiresIn = rememberMe ? '30d' : '1d';
-    return this.jwtService.sign(payload, {
-      expiresIn,
-      issuer: JWT_ISSUER,
-      audience: JWT_AUDIENCE,
-    });
+  signToken(user: SystemUser, sid: string, ctx: LoginContext): string {
+    return this.jwtService.sign(
+      {
+        sub: String(user.id),
+        sid,
+        provider: ctx.provider,
+        authTime: ctx.authTime,
+      },
+      { expiresIn: '15m', issuer: JWT_ISSUER, audience: JWT_AUDIENCE },
+    );
   }
 }

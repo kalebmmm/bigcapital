@@ -1,5 +1,6 @@
 import { store } from '@/store/create-store';
-import { getCookie, removeCookie } from '@/utils';
+import { setAuthToken } from '@/store/authentication/authentication.actions';
+import { getCookie, removeCookie, setCookie } from '@/utils';
 
 /**
  * Cookies that belong to the authenticated session. The locale cookie is
@@ -25,6 +26,13 @@ export function getAuthToken(): string | null {
  * Removes the auth cookies of the current session.
  */
 export function clearAuthSessionCookies(): void {
+  const sid = claims(getAuthToken())?.sid;
+  if (sid)
+    void fetch('/api/auth/session/logout', {
+      method: 'POST',
+      headers: { 'x-session-id': sid },
+      keepalive: true,
+    }).catch(() => {});
   AUTH_COOKIE_NAMES.forEach((name) => removeCookie(name));
 }
 
@@ -45,4 +53,55 @@ export function handleUnauthorized(): void {
 
   clearAuthSessionCookies();
   window.location.assign('/auth/login');
+}
+
+function claims(
+  token?: string | null,
+): { sid?: string; exp: number } | undefined {
+  try {
+    return JSON.parse(
+      atob(token!.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')),
+    );
+  } catch {
+    return undefined;
+  }
+}
+let refreshing: Promise<string> | undefined;
+export async function freshToken(token: string) {
+  const session = claims(token);
+  if (!session?.sid || session.exp * 1000 > Date.now() + 30000) return token;
+  const sid = session.sid;
+  const refresh = async () => {
+    const current = getCookie('token');
+    const latest = claims(current);
+    if (latest?.sid !== sid) throw Error('Session changed');
+    let next = current;
+    if (latest.exp * 1000 <= Date.now() + 30000) {
+      const result = await fetch('/api/auth/session/refresh', {
+        method: 'POST',
+        headers: { 'x-session-id': sid },
+      });
+      if (!result.ok) {
+        if (result.status === 401) handleUnauthorized();
+        throw Error('Session refresh failed');
+      }
+      next = (await result.json()).access_token;
+      if (claims(next)?.sid !== sid || claims(getCookie('token'))?.sid !== sid)
+        throw Error('Session changed');
+      setCookie('token', next, 30);
+    }
+    store.dispatch(setAuthToken(next));
+    return next;
+  };
+  if (!refreshing)
+    refreshing = (
+      navigator.locks
+        ? navigator.locks.request('bc-session', refresh)
+        : refresh()
+    ).finally(() => {
+      refreshing = undefined;
+    });
+  const value = await refreshing;
+  if (claims(value)?.sid !== sid) throw Error('Session changed');
+  return value;
 }

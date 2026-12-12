@@ -27,7 +27,9 @@ import clickhouse from './clickhouse';
 import twoFactor from './two-factor';
 import ai from './ai';
 
+import identity from './identity';
 export const config = [
+  identity,
   app,
   auth,
   systemDatabase,

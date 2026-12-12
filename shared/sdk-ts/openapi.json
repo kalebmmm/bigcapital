@@ -12,6 +12,39 @@
         }
       }
     },
+    "/api/auth/recovery/{organizationId}": {
+      "post": {
+        "operationId": "AuthController_recover",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AuthSigninDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
     "/api/auth/signin": {
       "post": {
         "operationId": "AuthController_signin",
@@ -30,6 +63,115 @@
         "responses": {
           "200": {
             "description": "Sign-in successful. Returns access token and tenant/organization IDs. When the user has two-factor authentication (or the organization requires it and the user has none yet), returns two_factor_required (or two_factor_setup_required) and a challenge_token instead of the access token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthSigninResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/api/auth/session/refresh": {
+      "post": {
+        "operationId": "AuthController_refresh",
+        "parameters": [
+          {
+            "name": "x-session-id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthSigninResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/api/auth/session/logout": {
+      "post": {
+        "operationId": "AuthController_logout",
+        "parameters": [
+          {
+            "name": "x-session-id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/api/auth/oidc/{providerId}": {
+      "get": {
+        "operationId": "AuthController_oidcStart",
+        "summary": "Start OpenID Connect sign-in",
+        "parameters": [
+          {
+            "name": "providerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "Redirect to the identity provider"
+          }
+        },
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/api/auth/oidc/callback": {
+      "post": {
+        "operationId": "AuthController_oidcCallback",
+        "summary": "Complete OpenID Connect sign-in",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OidcCallbackDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -487,6 +629,249 @@
         "responses": {
           "302": {
             "description": "Redirects to the web app with a JWT access token or an error code."
+          }
+        },
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/api/organization/identity": {
+      "get": {
+        "operationId": "IdentitySettingsController_get",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentitySettingsResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Organization"
+        ]
+      },
+      "put": {
+        "operationId": "IdentitySettingsController_save",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IdentitySettingsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentitySettingsResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Organization"
+        ]
+      }
+    },
+    "/api/organization/identity/services": {
+      "get": {
+        "operationId": "IdentitySettingsController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Organization"
+        ]
+      },
+      "post": {
+        "operationId": "IdentitySettingsController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ServiceAccountDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Organization"
+        ]
+      }
+    },
+    "/api/organization/identity/services/{id}/key": {
+      "post": {
+        "operationId": "IdentitySettingsController_key",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Organization"
+        ]
+      }
+    },
+    "/api/organization/identity/services/{id}/{action}": {
+      "post": {
+        "operationId": "IdentitySettingsController_change",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "action",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Organization"
+        ]
+      }
+    },
+    "/api/organization/identity/managed": {
+      "get": {
+        "operationId": "IdentitySettingsController_managed",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Organization"
+        ]
+      }
+    },
+    "/api/organization/identity/managed/{id}/{action}": {
+      "post": {
+        "operationId": "IdentitySettingsController_membership",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "action",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Organization"
+        ]
+      }
+    },
+    "/api/auth/connections": {
+      "get": {
+        "operationId": "ConnectionsController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/api/auth/connections/{provider}": {
+      "post": {
+        "operationId": "ConnectionsController_connect",
+        "parameters": [
+          {
+            "name": "provider",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Auth"
+        ]
+      },
+      "delete": {
+        "operationId": "ConnectionsController_unlink",
+        "parameters": [
+          {
+            "name": "provider",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
           }
         },
         "tags": [
@@ -31160,6 +31545,12 @@
       "AuthSigninResponseDto": {
         "type": "object",
         "properties": {
+          "linked": {
+            "type": "boolean"
+          },
+          "policyReset": {
+            "type": "boolean"
+          },
           "accessToken": {
             "type": "string",
             "description": "JWT access token. Missing when a second step is needed (two_factor_required or two_factor_setup_required)."
@@ -31216,6 +31607,12 @@
       "AuthSigninSetupConfirmResponseDto": {
         "type": "object",
         "properties": {
+          "linked": {
+            "type": "boolean"
+          },
+          "policyReset": {
+            "type": "boolean"
+          },
           "accessToken": {
             "type": "string",
             "description": "JWT access token. Missing when a second step is needed (two_factor_required or two_factor_setup_required)."
@@ -31279,6 +31676,21 @@
           "recoveryCodes"
         ]
       },
+      "PublicProvider": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
       "AuthMetaResponseDto": {
         "type": "object",
         "properties": {
@@ -31289,11 +31701,18 @@
           "googleEnabled": {
             "type": "boolean",
             "description": "Whether sign-in with Google is enabled"
+          },
+          "oidcProviders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicProvider"
+            }
           }
         },
         "required": [
           "signupDisabled",
-          "googleEnabled"
+          "googleEnabled",
+          "oidcProviders"
         ]
       },
       "TwoFactorSetupResponseDto": {
@@ -31406,6 +31825,18 @@
         "required": [
           "password",
           "email"
+        ]
+      },
+      "OidcCallbackDto": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Authorization response query string"
+          }
+        },
+        "required": [
+          "query"
         ]
       },
       "TwoFactorSigninDto": {
@@ -31674,6 +32105,165 @@
         },
         "required": [
           "password"
+        ]
+      },
+      "IdentityRoleRule": {
+        "type": "object",
+        "properties": {
+          "provider": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          },
+          "roleId": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "provider",
+          "value",
+          "roleId"
+        ]
+      },
+      "IdentityOption": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "IdentitySettingsResponse": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "string"
+          },
+          "allowedProviders": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "requireLocalMfa": {
+            "type": "boolean"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "provision",
+              "synchronize"
+            ]
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IdentityRoleRule"
+            }
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IdentityOption"
+            }
+          },
+          "serviceRoles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IdentityOption"
+            }
+          },
+          "methods": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "machines": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "revision",
+          "allowedProviders",
+          "requireLocalMfa",
+          "mode",
+          "rules",
+          "roles",
+          "serviceRoles",
+          "methods",
+          "machines"
+        ]
+      },
+      "IdentitySettingsDto": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "string"
+          },
+          "allowedProviders": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "requireLocalMfa": {
+            "type": "boolean"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "provision",
+              "synchronize"
+            ]
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IdentityRoleRule"
+            }
+          }
+        },
+        "required": [
+          "revision",
+          "allowedProviders",
+          "requireLocalMfa",
+          "mode",
+          "rules"
+        ]
+      },
+      "ServiceAccountDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "roleId": {
+            "type": "number"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "roleId"
         ]
       },
       "AuthedAccountResponseDto": {

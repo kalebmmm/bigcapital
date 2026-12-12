@@ -1,3 +1,4 @@
+import { freshToken } from '@/services/auth-session';
 import { createApiFetcher } from '@bigcapital/sdk-ts';
 import axios from 'axios';
 import React from 'react';
@@ -40,6 +41,7 @@ export function useApiFetcher(options?: {
     return createApiFetcher({
       baseUrl: '',
       init: { headers },
+      getAccessToken: token ? () => freshToken(token) : undefined,
       disableCamelCaseTransform: !options?.enableCamelCaseTransform,
       onError,
     });

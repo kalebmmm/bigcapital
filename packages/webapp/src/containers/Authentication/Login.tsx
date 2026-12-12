@@ -1,6 +1,6 @@
-import { Intent } from '@blueprintjs/core';
+import { Intent, Spinner } from '@blueprintjs/core';
 import { FormikHelpers } from 'formik';
-import React, { useEffect, useReducer } from 'react';
+import React, { useEffect, useReducer, useRef } from 'react';
 import intl from 'react-intl-universal';
 import { useHistory, useLocation } from 'react-router-dom';
 import { AuthInsiderCard } from './_components';
@@ -14,7 +14,7 @@ import type { AuthSigninResponse } from '@bigcapital/sdk-ts';
 import type { ApiError } from 'openapi-typescript-fetch';
 import { AppToaster as Toaster } from '@/components';
 import { AuthInsider } from '@/containers/Authentication/AuthInsider';
-import { useApplyAuthLogin, useAuthLogin } from '@/hooks/query';
+import { useApplyAuthLogin, useAuthLogin, useOidcLogin } from '@/hooks/query';
 
 /**
  * Login page: credentials, then an optional MFA challenge.
@@ -27,19 +27,52 @@ export function Login() {
   const history = useHistory();
   const location = useLocation();
 
-  // Surface errors coming back from the Google OAuth redirect.
+  const { mutateAsync: completeOidc, isPending } = useOidcLogin();
+  const handled = useRef(false);
+
+  // The provider returns to this page. Remove the single-use code from
+  // browser history before exchanging it through the same-origin API.
   useEffect(() => {
     const params = new URLSearchParams(location.search);
     const error = params.get('error');
 
-    if (!error) return;
+    const oidc = params.get('state')?.startsWith('oidc.') || error === 'oidc';
+    if ((!error && !oidc) || handled.current) return;
+    handled.current = true;
+    history.replace('/auth/login');
+
+    if (oidc) {
+      completeOidc(location.search)
+        .then((data) => {
+          if ((data as { linked?: boolean }).linked) {
+            window.location.replace('/preferences/security');
+            return;
+          }
+          const outcome = normalizeSigninResponse(data);
+          if (outcome.kind === 'mfa') {
+            dispatch({
+              type: 'challenge-received',
+              challenge: { ...outcome.challenge, rememberMe: false },
+            });
+          } else {
+            applyAuthLogin(data, false);
+            dispatch({ type: 'signin-complete' });
+          }
+        })
+        .catch(() =>
+          Toaster.show({
+            message: intl.get('oidc_auth_failed'),
+            intent: Intent.DANGER,
+          }),
+        );
+      return;
+    }
 
     Toaster.show({
       message: intl.get('google_auth_failed'),
       intent: Intent.DANGER,
     });
-    history.replace('/auth/login');
-  }, [history, location.search]);
+  }, [history, location.search, completeOidc, applyAuthLogin]);
 
   const handleSubmit = (
     values: LoginValues,
@@ -90,6 +123,8 @@ export function Login() {
   };
 
   const handleRestart = () => dispatch({ type: 'restart' });
+
+  if (isPending) return <Spinner />;
 
   return (
     <AuthInsider>

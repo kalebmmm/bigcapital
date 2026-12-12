@@ -6,6 +6,9 @@ import { AuthSignupDto } from './dtos/AuthSignup.dto';
 export interface JwtPayload {
   /** The authenticated user's id. */
   sub: string;
+  sid?: string;
+  provider?: string;
+  authTime?: number;
   iss?: string;
   aud?: string;
   iat: number;
@@ -25,7 +28,8 @@ export type AuthSigninMethod =
   | 'mfa'
   | 'mfa_setup'
   | 'passkey'
-  | 'google';
+  | 'google'
+  | 'oidc';
 
 export interface IAuthSignedInEventPayload {
   user: SystemUser;
@@ -68,6 +72,7 @@ export interface IAuthSendedResetPassword {
 export interface IAuthGetMetaPOJO {
   signupDisabled: boolean;
   googleEnabled: boolean;
+  oidcProviders: { id: string; name: string }[];
 }
 
 export interface IAuthSignUpVerifingEventPayload {

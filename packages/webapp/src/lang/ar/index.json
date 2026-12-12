@@ -26,6 +26,8 @@
   "sign_in": "صفحة الدخول",
   "or_continue_with": "أو المتابعة باستخدام",
   "continue_with_google": "المتابعة باستخدام Google",
+  "continue_with_oidc": "المتابعة باستخدام {provider}",
+  "oidc_auth_failed": "تعذر تسجيل الدخول باستخدام OpenID Connect. يرجى المحاولة مرة أخرى.",
   "google_auth_failed": "تعذر تسجيل الدخول باستخدام Google. يرجى المحاولة مرة أخرى.",
   "enter_the_email_address_associated_with_your_account": "قم بادخال بريدك الإلكتروني المرتبط بالحساب وسوف نرسل لك رابط لاعادة تعيين كلمة المرور.",
   "create_an_account": "إنشاء حساب",

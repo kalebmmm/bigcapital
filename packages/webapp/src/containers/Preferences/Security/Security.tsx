@@ -3,6 +3,7 @@ import * as FF from 'fp-ts/function';
 import React, { useEffect } from 'react';
 import intl from 'react-intl-universal';
 import styled from 'styled-components';
+import { ConnectedAccounts } from './ConnectedAccounts';
 import { TwoFactorSettings } from './TwoFactorSettings';
 import { WebAuthnSettings } from './WebAuthnSettings';
 import type { WithDashboardActionsProps } from '@/containers/Dashboard/withDashboardActions';
@@ -33,6 +34,7 @@ function SecurityPreferences({
       </SecurityCard>
       <SecurityCard>
         <WebAuthnSettings />
+        <ConnectedAccounts />
       </SecurityCard>
     </div>
   );

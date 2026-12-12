@@ -2,6 +2,8 @@ import * as bcrypt from 'bcrypt';
 import { BaseModel } from '@/models/Model';
 
 export class SystemUser extends BaseModel {
+  readonly identityType: 'user' | 'service_account';
+  readonly deletedAt?: Date;
   public readonly firstName: string;
   public readonly lastName: string;
   public readonly email: string;

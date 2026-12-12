@@ -24,6 +24,8 @@
   "sign_in": "Sign In",
   "or_continue_with": "or continue with",
   "continue_with_google": "Continue with Google",
+  "continue_with_oidc": "Continue with {provider}",
+  "oidc_auth_failed": "Sign-in failed. If you already have an account, sign in first and connect the provider under Preferences → Security.",
   "google_auth_failed": "We could not sign you in with Google. Please try again.",
   "enter_the_email_address_associated_with_your_account": "Enter the email address associated with your account and we'll send you a link to reset your password.",
   "create_an_account": "Create an account",

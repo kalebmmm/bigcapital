@@ -1,5 +1,8 @@
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { Inject, Injectable } from '@nestjs/common';
+import { TenancyContext } from '@/modules/Tenancy/TenancyContext.service';
+import { Knex } from 'knex';
+import { SystemKnexConnection } from '@/modules/System/SystemDB/SystemDB.constants';
+import { ForbiddenException, Inject, Injectable } from '@nestjs/common';
 import { TenantModelProxy } from '@/modules/System/models/TenantBaseModel';
 import { TenantUser } from '@/modules/Tenancy/TenancyModels/models/TenantUser.model';
 import { ITenantUserDeletedPayload } from '../Users.types';
@@ -10,6 +13,8 @@ import { ERRORS } from '../Users.constants';
 @Injectable()
 export class DeleteUserService {
   constructor(
+    private readonly tenancy: TenancyContext,
+    @Inject(SystemKnexConnection) private readonly db: Knex,
     @Inject(TenantUser.name)
     private readonly tenantUserModel: TenantModelProxy<typeof TenantUser>,
     private readonly eventEmitter: EventEmitter2,
@@ -23,6 +28,15 @@ export class DeleteUserService {
     // Retrieve user details or throw not found service error.
     const tenantUser = await this.tenantUserModel().query().findById(userId);
 
+    if (!tenantUser?.email) throw new ForbiddenException();
+    const tenant = await this.tenancy.getTenant();
+    const m = await this.db('user_tenants')
+      .where({ tenantId: tenant.id, userId: tenantUser.systemUserId })
+      .first();
+    if (m?.role === 'owner' || m?.managedByProvider)
+      throw new ForbiddenException(
+        'Transfer ownership or switch to manual management first.',
+      );
     // Validate the delete user should not be the last active user.
     if (tenantUser.isInviteAccepted) {
       await this.validateNotLastUserDelete();

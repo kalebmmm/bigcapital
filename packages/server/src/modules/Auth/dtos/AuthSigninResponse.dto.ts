@@ -2,6 +2,8 @@ import { ApiProperty } from '@nestjs/swagger';
 import { MfaChallengeDto, MfaMethodDescriptorDto } from './MfaSignin.dto';
 
 export class AuthSigninResponseDto {
+  @ApiProperty({ required: false }) linked?: boolean;
+  @ApiProperty({ required: false }) policyReset?: boolean;
   @ApiProperty({
     description:
       'JWT access token. Missing when a second step is needed (two_factor_required or two_factor_setup_required).',

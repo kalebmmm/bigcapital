@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { LoginContext } from '../organization/IdentitySettings.dto';
 import { SystemUser } from '@/modules/System/models/SystemUser';
 import { TenantModel } from '@/modules/System/models/TenantModel';
 import { TwoFactorChallengeService } from './TwoFactorChallenge.service';
@@ -9,6 +10,7 @@ import {
   TwoFactorCodeInvalidException,
   TwoFactorMethodUnavailableException,
   TwoFactorTooManyAttemptsException,
+  TwoFactorSetupRequiredException,
 } from './TwoFactor.exceptions';
 import { MfaMethodRegistry } from './methods/MfaMethodRegistry.service';
 import type {
@@ -39,6 +41,7 @@ export interface TwoFactorSigninResult {
   user: SystemUser;
   rememberMe: boolean;
   recoveryCodes?: string[];
+  scope?: LoginContext;
 }
 
 export interface TwoFactorPrepareResult {
@@ -76,7 +79,10 @@ export class TwoFactorSigninService {
     user: SystemUser,
     tenant: TenantModel,
     rememberMe = false,
+    scope?: LoginContext,
+    forceLocal = false,
   ): Promise<TwoFactorSigninChallengeResponse | null> {
+    if (!forceLocal && scope?.trustedMfa) return null;
     const enrolledMethods = await this.methodRegistry.getEnrolledMethods(
       user.id,
     );
@@ -88,18 +94,24 @@ export class TwoFactorSigninService {
         'verify',
         rememberMe,
         methods.map((method) => method.id),
+        scope ? JSON.stringify(scope) : undefined,
       );
       return this.buildChallenge('verify', token, expiresIn, methods, {
         twoFactorRequired: true,
       });
     }
-    if (await this.policyService.isRequiredForTenant(tenant.id)) {
+    if (scope?.recoveryTenant) throw new TwoFactorSetupRequiredException();
+    if (
+      forceLocal ||
+      (await this.policyService.isRequiredForTenant(tenant.id))
+    ) {
       const methods = this.methodRegistry.getEnrollableMethods();
       const { token, expiresIn } = await this.challengeService.issue(
         user.id,
         'setup',
         rememberMe,
         methods.map((method) => method.id),
+        scope ? JSON.stringify(scope) : undefined,
       );
       return this.buildChallenge('setup', token, expiresIn, methods, {
         twoFactorSetupRequired: true,
@@ -325,6 +337,12 @@ export class TwoFactorSigninService {
     if (!user) {
       throw new TwoFactorChallengeInvalidException();
     }
-    return { user, rememberMe: !!challenge.rememberMe };
+    return {
+      user,
+      rememberMe: !!challenge.rememberMe,
+      ...(challenge.organizationScope && {
+        scope: JSON.parse(challenge.organizationScope),
+      }),
+    };
   }
 }

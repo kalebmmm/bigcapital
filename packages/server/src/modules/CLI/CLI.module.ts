@@ -19,6 +19,7 @@ import { UsersRevokeOrphanInvitesCommand } from './commands/UsersRevokeOrphanInv
 import { StripeSyncPlansCommand } from './commands/StripeSyncPlans.command';
 import { AnalyticsCoreModule } from '../Analytics/AnalyticsCore.module';
 
+import { ResetOrganizationPolicy } from './commands/ResetOrganizationPolicy.command';
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -30,6 +31,7 @@ import { AnalyticsCoreModule } from '../Analytics/AnalyticsCore.module';
     AnalyticsCoreModule,
   ],
   providers: [
+    ResetOrganizationPolicy,
     SystemMigrateLatestCommand,
     SystemMigrateRollbackCommand,
     SystemMigrateMakeCommand,

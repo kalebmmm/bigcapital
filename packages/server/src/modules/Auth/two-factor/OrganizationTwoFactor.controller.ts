@@ -23,6 +23,7 @@ import { ServiceError } from '@/modules/Items/ServiceError';
 import { ApiCommonHeaders } from '@/common/decorators/ApiCommonHeaders';
 import { TwoFactorPolicyService } from './TwoFactorPolicy.service';
 import { MfaMethodRegistry } from './methods/MfaMethodRegistry.service';
+import { AllowOrganizationSession } from '../OrganizationSession.decorator';
 import { RejectApiKeyGuard } from './RejectApiKey.guard';
 import {
   AllowWithoutTwoFactor,
@@ -66,6 +67,7 @@ export class OrganizationTwoFactorController {
   }
 
   @Put()
+  @AllowOrganizationSession(false)
   @HttpCode(200)
   @UseGuards(RejectApiKeyGuard)
   @RequirePermission('manage', 'all')
